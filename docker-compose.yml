@@ -26,6 +26,8 @@ services:
       - SUPABASE_SERVICE_ROLE_KEY=${SUPABASE_SERVICE_ROLE_KEY}
       - ENCRYPTION_KEY=${ENCRYPTION_KEY}
       - META_APP_SECRET=${META_APP_SECRET}
+      # Shared secret for the automations/flows cron pinger (Wait steps).
+      - AUTOMATION_CRON_SECRET=${AUTOMATION_CRON_SECRET}
       # Behind Traefik, which overwrites/appends X-Forwarded-For.
       - TRUSTED_CLIENT_IP_HEADER=${TRUSTED_CLIENT_IP_HEADER:-x-forwarded-for}
     networks:
