@@ -1,30 +1,35 @@
+# Dokploy deployment compose (replaces upstream's .env.local-based compose,
+# which expects a file that doesn't exist on the server).
+# Values live ONLY in Dokploy's environment tab; this file declares the keys.
 name: wacrm
 
 services:
   app:
     build:
       context: .
-      # NEXT_PUBLIC_* vars are inlined at build time — forward them
-      # from .env.local as build args. Changing any of them requires
-      # a rebuild (docker compose up --build).
+      # NEXT_PUBLIC_* vars are inlined at build time — forwarded as build
+      # args from the Dokploy env. Changing any of them requires a rebuild.
       args:
         NEXT_PUBLIC_SUPABASE_URL: ${NEXT_PUBLIC_SUPABASE_URL}
         NEXT_PUBLIC_SUPABASE_ANON_KEY: ${NEXT_PUBLIC_SUPABASE_ANON_KEY}
         NEXT_PUBLIC_SITE_URL: ${NEXT_PUBLIC_SITE_URL:-}
         NEXT_PUBLIC_APP_LOCALE: ${NEXT_PUBLIC_APP_LOCALE:-en}
-    # Runtime (server-only) secrets come from .env.local; they are
-    # never baked into the image.
-    env_file:
-      - .env.local
-    # The server always listens on 3000 inside the container. Pinned
-    # here because `environment` wins over `env_file`, so a stray PORT
-    # in .env.local can't desync the app from the mapping and the
-    # healthcheck below.
+    container_name: wacrm
+    # Runtime (server-only) secrets — never baked into the image.
+    # The image's Dockerfile already runs as the non-root `nextjs` user.
     environment:
-      PORT: 3000
-    # Host side only — HOST_PORT=8080 publishes the app on :8080.
-    ports:
-      - '${HOST_PORT:-3000}:3000'
+      - PORT=3000
+      - NEXT_PUBLIC_SUPABASE_URL=${NEXT_PUBLIC_SUPABASE_URL}
+      - NEXT_PUBLIC_SUPABASE_ANON_KEY=${NEXT_PUBLIC_SUPABASE_ANON_KEY}
+      - NEXT_PUBLIC_SITE_URL=${NEXT_PUBLIC_SITE_URL:-}
+      - NEXT_PUBLIC_APP_LOCALE=${NEXT_PUBLIC_APP_LOCALE:-en}
+      - SUPABASE_SERVICE_ROLE_KEY=${SUPABASE_SERVICE_ROLE_KEY}
+      - ENCRYPTION_KEY=${ENCRYPTION_KEY}
+      - META_APP_SECRET=${META_APP_SECRET}
+      # Behind Traefik, which overwrites/appends X-Forwarded-For.
+      - TRUSTED_CLIENT_IP_HEADER=${TRUSTED_CLIENT_IP_HEADER:-x-forwarded-for}
+    networks:
+      - dokploy-network
     restart: unless-stopped
     healthcheck:
       test:
@@ -38,3 +43,7 @@ services:
       timeout: 5s
       retries: 3
       start_period: 15s
+
+networks:
+  dokploy-network:
+    external: true
